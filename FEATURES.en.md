@@ -154,7 +154,7 @@ Every Params row and form field has a dice button that injects a fresh random va
 
 ## 11. Sharing
 
-- **Pick what to share:** one dialog lets you tick several collections, several environments, and the global request settings (timeout / redirects / TLS verification).
+- **Pick what to share:** one dialog with a checkbox next to every collection, request, environment and variable — share whole collections or just a handful of requests inside one (folder structure kept), and only the variables you need. Parent checkboxes show checked / indeterminate / clear. Global request settings are optional.
 - **Self-contained link:** *Generate link* produces `moveesepost://share/z…` — a gzip-compressed, base64url-encoded payload of the selected data. No server, no upload, no account; the link itself is the data.
 - **Or a file:** *Save as share file* writes the same payload to a `.mspshare` file for chat tools that mangle long text.
 - **Import side:** paste the link into **Import** (or pick / drag the file) and the collections, folders, requests and environments land in the workspace. Name clashes get a `(shared)` suffix, and shared request settings are applied.
@@ -190,4 +190,5 @@ Every Params row and form field has a dice button that injects a fresh random va
 * **No network calls** other than the requests you send yourself.
 
 * **Portable build:** a single `.exe` with the runtime bundled.
+
 
