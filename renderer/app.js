@@ -5999,6 +5999,35 @@ function openShareModal() {
 
   const colNodes = [];
   const envNodes = [];
+  const groups = []; // 可折叠的容器：{ wrap, twist }
+
+  const twistBtn = (open) => {
+    const b = el('button', { class: 'share-twist', type: 'button', text: open ? '▾' : '▸' });
+    b.setAttribute('aria-label', open ? T('折叠') : T('展开'));
+    return b;
+  };
+
+  const bindGroup = (wrap, twist, rowExtra) => {
+    const setOpen = (open) => {
+      wrap.classList.toggle('collapsed', !open);
+      twist.textContent = open ? '▾' : '▸';
+      twist.setAttribute('aria-label', open ? T('折叠') : T('展开'));
+    };
+    twist.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      setOpen(wrap.classList.contains('collapsed'));
+    });
+    if (rowExtra) {
+      rowExtra.addEventListener('click', (e) => {
+        // 点文件夹名也能折叠，但别影响勾选框
+        if (e.target && e.target.tagName === 'INPUT') return;
+        setOpen(wrap.classList.contains('collapsed'));
+      });
+    }
+    groups.push({ wrap, twist });
+    return setOpen;
+  };
 
   const colWrap = el('div', { class: 'share-list' });
   if (!cols.length) colWrap.appendChild(el('div', { class: 'share-empty', text: T('还没有集合') }));
@@ -6006,31 +6035,37 @@ function openShareModal() {
   cols.forEach((col) => {
     const cb = el('input', { type: 'checkbox' });
     cb.checked = true;
-    const total = countRequests(col);
     const countEl = el('span', { class: 'share-count', text: '' });
     const node = { col, cb, countEl, items: [], unit: T('条请求') };
     colNodes.push(node);
-    colWrap.appendChild(
-      el(
-        'label',
-        { class: 'share-row share-parent' },
-        cb,
-        el('span', { class: 'share-name', text: col.name || T('未命名') }),
-        countEl
-      )
+
+    const twist = twistBtn(true);
+    const nameEl = el('span', { class: 'share-name', text: col.name || T('未命名') });
+    const row = el(
+      'label',
+      { class: 'share-row share-parent' },
+      twist,
+      cb,
+      nameEl,
+      countEl
     );
+    colWrap.appendChild(row);
 
     const kids = el('div', { class: 'share-children' });
-    const walk = (items, depth) => {
+    colWrap.appendChild(kids);
+    bindGroup(kids, twist, nameEl);
+
+    // 递归渲染：每层文件夹都有自己的容器，可以单独折叠
+    const walk = (items, depth, holder) => {
       (items || []).forEach((it) => {
         if (!it) return;
         if (it.type === 'request') {
           const rcb = el('input', { type: 'checkbox' });
           rcb.checked = true;
-          kids.appendChild(
+          holder.appendChild(
             el(
               'label',
-              { class: 'share-row share-sub', style: 'padding-left:' + (16 + depth * 14) + 'px' },
+              { class: 'share-row share-sub', style: 'padding-left:' + (30 + depth * 14) + 'px' },
               rcb,
               el('span', { class: 'share-name', text: it.name || T('未命名请求') }),
               el('span', { class: 'share-count', text: (it.request && it.request.method) || 'GET' })
@@ -6039,26 +6074,31 @@ function openShareModal() {
           node.items.push({ id: it.id, cb: rcb });
           rcb.addEventListener('change', () => shareTriSync(node));
         } else {
-          kids.appendChild(
+          const ftwist = twistBtn(true);
+          const fname = el('span', { class: 'share-name', text: it.name || T('未命名') });
+          holder.appendChild(
             el(
               'div',
-              { class: 'share-folder', style: 'padding-left:' + (14 + depth * 14) + 'px' },
-              el('span', { text: it.name || T('未命名') })
+              { class: 'share-folder', style: 'padding-left:' + (24 + depth * 14) + 'px' },
+              ftwist,
+              fname
             )
           );
-          walk(it.items, depth + 1);
+          const sub = el('div', { class: 'share-children' });
+          holder.appendChild(sub);
+          bindGroup(sub, ftwist, fname);
+          walk(it.items, depth + 1, sub);
         }
       });
     };
-    walk(col.items, 0);
-    colWrap.appendChild(kids);
+    walk(col.items, 0, kids);
+
     cb.addEventListener('change', () => {
       node.items.forEach((x) => (x.cb.checked = cb.checked));
       shareTriSync(node);
     });
     shareTriSync(node);
-    if (!total) cb.checked = false;
-    node.allIdle = total === 0;
+    if (!countRequests(col)) cb.checked = false;
   });
 
   const envWrap = el('div', { class: 'share-list' });
@@ -6070,24 +6110,22 @@ function openShareModal() {
     const countEl = el('span', { class: 'share-count', text: '' });
     const node = { env, cb, countEl, items: [], unit: T('个变量') };
     envNodes.push(node);
-    envWrap.appendChild(
-      el(
-        'label',
-        { class: 'share-row share-parent' },
-        cb,
-        el('span', { class: 'share-name', text: env.name || T('未命名环境') }),
-        countEl
-      )
-    );
+
+    const twist = twistBtn(true);
+    const nameEl = el('span', { class: 'share-name', text: env.name || T('未命名环境') });
+    envWrap.appendChild(el('label', { class: 'share-row share-parent' }, twist, cb, nameEl, countEl));
 
     const kids = el('div', { class: 'share-children' });
+    envWrap.appendChild(kids);
+    bindGroup(kids, twist, nameEl);
+
     (env.variables || []).forEach((v) => {
       const vcb = el('input', { type: 'checkbox' });
       vcb.checked = true;
       kids.appendChild(
         el(
           'label',
-          { class: 'share-row share-sub', style: 'padding-left:16px' },
+          { class: 'share-row share-sub', style: 'padding-left:30px' },
           vcb,
           el('span', { class: 'share-name mono', text: v.key }),
           el('span', { class: 'share-count', text: String(v.value == null ? '' : v.value).slice(0, 24) })
@@ -6096,7 +6134,7 @@ function openShareModal() {
       node.items.push({ key: v.key, cb: vcb });
       vcb.addEventListener('change', () => shareTriSync(node));
     });
-    envWrap.appendChild(kids);
+
     cb.addEventListener('change', () => {
       node.items.forEach((x) => (x.cb.checked = cb.checked));
       shareTriSync(node);
@@ -6115,6 +6153,18 @@ function openShareModal() {
   setAllBtn.addEventListener('click', () => setAll(true));
   setNoneBtn.addEventListener('click', () => setAll(false));
 
+  // 一键折叠 / 展开全部列表
+  let allFolded = false;
+  const foldBtn = el('button', { class: 'mini-btn', type: 'button', text: T('全部折叠') });
+  foldBtn.addEventListener('click', () => {
+    allFolded = !allFolded;
+    groups.forEach((g) => {
+      g.wrap.classList.toggle('collapsed', allFolded);
+      g.twist.textContent = allFolded ? '▸' : '▾';
+    });
+    foldBtn.textContent = allFolded ? T('全部展开') : T('全部折叠');
+  });
+
   const withSettings = el('input', { type: 'checkbox' });
   withSettings.checked = true;
 
@@ -6132,7 +6182,7 @@ function openShareModal() {
     'div',
     {},
     el('div', { class: 'form-hint', html: T('勾选要分享的内容（可以只选集合里的某几个请求、环境里的某几个变量），生成一条链接；对方在「导入」里粘贴这条链接即可导入（不需要服务器，链接自带全部数据）。') }),
-    el('div', { class: 'share-head' }, el('span', { text: T('集合') }), el('span', { class: 'share-head-actions' }, setAllBtn, setNoneBtn)),
+    el('div', { class: 'share-head' }, el('span', { text: T('集合') }), el('span', { class: 'share-head-actions' }, foldBtn, setAllBtn, setNoneBtn)),
     colWrap,
     el('div', { class: 'share-head' }, el('span', { text: T('环境变量') })),
     envWrap,

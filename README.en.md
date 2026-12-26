@@ -10,8 +10,8 @@ Latest builds are on [Releases](https://github.com/zudar/Movesee-Post/releases/l
 
 | File | What it is |
 | --- | --- |
-| `MoveSeePost-1.21.1-portable.exe` | Single-file portable — double-click, nothing to install |
-| `MoveSeePost-1.21.1-setup.exe` | NSIS installer — choose the folder, desktop + Start menu shortcuts, no admin rights needed |
+| `MoveSeePost-1.21.2-portable.exe` | Single-file portable — double-click, nothing to install |
+| `MoveSeePost-1.21.2-setup.exe` | NSIS installer — choose the folder, desktop + Start menu shortcuts, no admin rights needed |
 
 Both builds share the same data file, so you can switch between them without losing anything.
 
@@ -105,4 +105,5 @@ MiniPost/
 ## Licence / usage
 
 MIT — see [LICENSE](LICENSE). Personal, non-commercial use; the software is provided as is, without warranty.
+
 

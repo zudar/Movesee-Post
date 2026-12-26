@@ -1034,6 +1034,10 @@
     '还没有环境变量': 'No environments yet',
     '未命名环境': 'Untitled environment',
     '（共享）': ' (shared)',
+    '折叠': 'Collapse',
+    '展开': 'Expand',
+    '全部折叠': 'Collapse all',
+    '全部展开': 'Expand all',
     '没有可分享的内容': 'Nothing to share',
     '请求配置': 'Request settings',
     '全局请求配置（默认超时 / 跟随重定向 / 证书校验）': 'Global request settings (timeout / follow redirects / TLS verification)',
@@ -1175,6 +1179,10 @@
     ['未命名', '無題', 'Sans titre', 'Unbenannt'],
     ['未命名环境', '無題の環境', 'Environnement sans titre', 'Unbenannte Umgebung'],
     ['（共享）', '（共有）', ' (partagé)', ' (geteilt)'],
+    ['折叠', '折りたたむ', 'Replier', 'Einklappen'],
+    ['展开', '展開', 'Déplier', 'Ausklappen'],
+    ['全部折叠', 'すべて折りたたむ', 'Tout replier', 'Alle einklappen'],
+    ['全部展开', 'すべて展開', 'Tout déplier', 'Alle ausklappen'],
     ['没有可分享的内容', '共有できる内容がありません', 'Rien à partager', 'Nichts zu teilen'],
     ['请求配置', 'リクエスト設定', 'Paramètres de requête', 'Anfrageeinstellungen'],
     ['全局请求配置（默认超时 / 跟随重定向 / 证书校验）', 'グローバル設定（タイムアウト / リダイレクト / 証明書検証）', 'Réglages globaux (délai / redirections / vérification TLS)', 'Globale Einstellungen (Timeout / Weiterleitungen / TLS-Prüfung)'],
@@ -1390,3 +1398,4 @@
     listeners.push(fn);
   };
 })();
+
