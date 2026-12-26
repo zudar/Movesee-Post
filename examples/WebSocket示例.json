@@ -1,0 +1,123 @@
+{
+  "type": "collection",
+  "name": "WebSocket 示例（本地 ws-demo-server）",
+  "open": true,
+  "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+  "items": [
+    {
+      "type": "folder",
+      "name": "01 回显（ws://127.0.0.1:8790/ws）",
+      "open": true,
+      "items": [
+        {
+          "type": "request",
+          "name": "回显 · 发任意文本",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/ws",
+            "params": [],
+            "headers": [{ "key": "X-Client", "value": "MiniPost", "enabled": true }],
+            "body": { "mode": "raw", "rawType": "json", "text": "你好，我是 MiniPost", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        },
+        {
+          "type": "request",
+          "name": "指令 · ping → pong",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/ws",
+            "params": [],
+            "headers": [],
+            "body": { "mode": "raw", "rawType": "json", "text": "{\"action\":\"ping\"}", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "name": "02 房间与推送",
+      "open": true,
+      "items": [
+        {
+          "type": "request",
+          "name": "聊天房间 · 广播给所有人",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/chat?name=小明",
+            "params": [],
+            "headers": [],
+            "body": { "mode": "raw", "rawType": "json", "text": "大家好，我是小明", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        },
+        {
+          "type": "request",
+          "name": "定时推送 · 每 2 秒一条",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/tick?interval=2000",
+            "params": [],
+            "headers": [],
+            "body": { "mode": "none", "rawType": "json", "text": "", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        }
+      ]
+    },
+    {
+      "type": "folder",
+      "name": "03 二进制与鉴权",
+      "open": true,
+      "items": [
+        {
+          "type": "request",
+          "name": "二进制帧 · 原样回显",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/binary",
+            "params": [],
+            "headers": [],
+            "body": { "mode": "none", "rawType": "json", "text": "", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        },
+        {
+          "type": "request",
+          "name": "鉴权 · 握手头带 Bearer",
+          "request": {
+            "type": "ws",
+            "method": "GET",
+            "url": "ws://127.0.0.1:8790/secure?token=demo-token",
+            "params": [],
+            "headers": [
+              { "key": "Authorization", "value": "Bearer demo-token", "enabled": true },
+              { "key": "X-Client", "value": "MiniPost", "enabled": true }
+            ],
+            "body": { "mode": "raw", "rawType": "json", "text": "{\"action\":\"time\"}", "params": [], "filePath": "" },
+            "auth": { "type": "none", "token": "", "username": "", "password": "", "key": "", "value": "", "in": "header" },
+            "scripts": { "pre": "", "post": "", "preCmd": "", "postCmd": "" },
+            "options": { "timeout": "", "followRedirects": "default", "verifyTLS": "default" }
+          }
+        }
+      ]
+    }
+  ]
+}
+

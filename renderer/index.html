@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'" />
+<title>MoveSee Post</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="app">
+
+  <!-- 顶部标题栏 -->
+  <header id="titlebar">
+    <div class="brand">
+      <span class="brand-mark">M</span>
+      <span class="brand-name">MoveSee Post</span>
+    </div>
+
+    <div class="tb-mid">
+      <button id="btnNewTab" class="tb-icon" title="新建请求标签 (Ctrl+T)" data-i18n="＋ 新请求">＋ 新请求</button>
+    </div>
+
+    <div class="tb-right">
+      <div class="env-picker">
+        <span class="env-dot"></span>
+        <select id="envSelect" title="切换环境"></select>
+      </div>
+      <select id="langSelect" class="tb-select" title="界面语言 / Language"><option value="zh">中文</option><option value="en">English</option></select>
+      <select id="themeSelect" class="tb-select" title="切换主题">
+        <option value="dark">黑色主题</option>
+        <option value="light">白色主题</option>
+        <option value="gold">金色主题</option>
+      </select>
+      <button id="btnEnv" class="tb-btn" title="打开环境变量面板" data-i18n="环境变量">环境变量</button>
+      <button id="btnImport" class="tb-btn" title="导入集合 / 文件" data-i18n="导入">导入</button>
+      <button id="btnExport" class="tb-btn" title="导出集合" data-i18n="导出">导出</button>
+      <button id="btnSettings" class="tb-btn" title="全局设置" data-i18n="设置">设置</button>
+    </div>
+  </header>
+
+  <div id="body">
+
+    <!-- 左侧栏 -->
+    <aside id="sidebar">
+      <div class="side-tabs">
+        <button class="side-tab active" data-side="collections" data-i18n="集合">集合</button>
+        <button class="side-tab" data-side="history" data-i18n="历史">历史</button>
+      </div>
+
+      <div id="sideContent">
+        <section class="side-pane active" id="pane-collections">
+          <div class="pane-head">
+            <span data-i18n="我的集合">我的集合</span>
+            <div class="pane-actions">
+              <button id="btnNewCollection" class="mini-btn" title="新建集合" data-i18n="＋ 集合">＋ 集合</button>
+            </div>
+          </div>
+          <div class="search-wrap"><input id="collectionSearch" data-i18n-ph="搜索集合与请求…" placeholder="搜索集合与请求…" /></div>
+          <div id="collectionTree" class="tree"></div>
+        </section>
+
+        <section class="side-pane" id="pane-history">
+          <div class="pane-head">
+            <span data-i18n="历史记录">历史记录</span>
+            <div class="pane-actions"><button id="btnExportDoc" class="mini-btn" title="把历史请求导出为接口文档">导出文档</button><button id="btnCurlDoc" class="mini-btn" title="粘贴 cURL 命令，导出为接口文档">cURL→文档</button><button id="btnClearHistory" class="mini-btn">清空</button></div>
+          </div>
+          <div id="historyList" class="list"></div>
+        </section>
+      </div>
+    </aside>
+
+    <div id="vsplit" class="splitter-v"></div>
+    <!-- 主区域 -->
+    <main id="main">
+      <div id="tabbar"><div id="tabs"></div><button id="btnTabAdd" class="tab-add" title="新建请求标签 (Ctrl+T)">＋</button></div>
+
+      <div id="noTabsHint" class="no-tabs-hint">
+        <div class="no-tabs-title" data-i18n="没有打开的请求">没有打开的请求</div>
+        <div class="no-tabs-sub">点标签栏的 <b>＋</b>（或 Ctrl+T）新建一个请求，也可以从左侧集合 / 历史里双击打开</div>
+      </div>
+
+      <div id="reqpane">
+        <div id="histBanner" class="hist-banner" style="display:none"></div>
+        <div class="req-row">
+          <div class="method-wrap">
+            <select id="method">
+              <option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option>
+              <option>DELETE</option><option>HEAD</option><option>OPTIONS</option><option>WS</option>
+            </select>
+          </div>
+          <input id="urlInput" type="text" spellcheck="false" data-i18n-ph="请求 URL，例如 https://httpbin.org/get" placeholder="请求 URL，例如 https://httpbin.org/get"
+                 autocomplete="off" />
+          <button id="btnSend" class="btn primary"><span class="send-label" data-i18n="发送">发送</span><span class="kbd">Ctrl+↵</span></button>
+          <button id="btnSaveReq" class="btn ghost" title="保存到集合 (Ctrl+S)" data-i18n="保存">保存</button>
+        </div>
+
+        <div class="req-tabs" id="reqTabs">
+          <button class="req-tab active" data-rt="params">Params <i class="cnt" id="cntParams"></i></button>
+          <button class="req-tab" data-rt="headers">Headers <i class="cnt" id="cntHeaders"></i></button>
+          <button class="req-tab" data-rt="body">Body <i class="cnt" id="cntBody"></i></button>
+          <button class="req-tab" data-rt="auth" data-i18n="认证">认证</button>
+          <button class="req-tab" data-rt="scripts" data-i18n="脚本">脚本 <i class="cnt" id="cntScripts"></i></button>
+          <button class="req-tab" data-rt="options" data-i18n="请求设置">请求设置</button>
+          <button class="req-tab" data-rt="rawreq" data-i18n="请求头">请求头</button>
+          <div class="req-tabs-right">
+            <button id="btnCode" class="mini-btn" title="生成调用代码" data-i18n="‹/› 代码">‹/› 代码</button>
+            <button id="btnClearReq" class="mini-btn" title="清空当前请求" data-i18n="清空">清空</button>
+          </div>
+        </div>
+
+        <div class="req-tab-body" id="reqTabBody"></div>
+      </div>
+
+      <div id="hsplit" class="splitter-h"></div>
+
+      <div id="resppane">
+        <div class="resp-bar">
+          <div id="respStatus" class="resp-status idle">尚未发送请求</div>
+          <div class="resp-actions">
+            <select id="respEncoding" class="resp-enc" title="按指定编码重新解码响应，解决乱码">
+              <option value="auto">自动</option>
+              <option value="utf-8">UTF-8</option>
+              <option value="gb18030">GB18030 / GBK</option>
+              <option value="big5">Big5</option>
+              <option value="iso-8859-1">ISO-8859-1</option>
+              <option value="utf-16le">UTF-16LE</option>
+              <option value="utf-16be">UTF-16BE</option>
+            </select>
+            <button id="btnCopyResp" class="mini-btn disabled" data-i18n="复制">复制</button>
+            <button id="btnSaveResp" class="mini-btn disabled" data-i18n="保存到文件">保存到文件</button>
+            <button id="btnDownloadResp" class="mini-btn disabled" title="按原始字节下载响应（不重复请求）" data-i18n="下载">下载</button>
+          </div>
+        </div>
+        <div id="scriptStrip" class="script-strip" style="display:none"></div>
+        <div class="resp-tabs" id="respTabs" style="display:none">
+          <button class="resp-tab active" data-resp="pretty" data-i18n="美化">美化</button>
+          <button class="resp-tab" data-resp="raw" data-i18n="原始">原始</button>
+          <button class="resp-tab" data-resp="preview" data-i18n="预览">预览</button>
+          <button class="resp-tab" data-resp="headers">响应头 <i class="cnt" id="cntRespHeaders"></i></button>
+          <button class="resp-tab" data-resp="redirect" data-i18n="重定向">重定向</button>
+        </div>
+        <div id="respBody" class="resp-body">
+          <div class="empty-state">
+            <div class="empty-title" data-i18n="准备就绪">准备就绪</div>
+            <div class="empty-lines">
+              <div><b>Ctrl + Enter</b> 发送请求</div>
+              <div><b>Ctrl + S</b> 保存到集合</div>
+              <div><b>Ctrl + T</b> 新建标签</div>
+              <div data-i18n="URL 中可用 {{变量}} 引用环境变量">URL 中可用 <code>{{变量}}</code> 引用环境变量</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="wsComposer" class="ws-composer" style="display:none">
+          <textarea id="wsInput" placeholder="输入要发送的消息，Ctrl+Enter 发送"></textarea>
+          <div class="ws-composer-side">
+            <button id="wsSendBtn" class="btn primary">发送</button>
+            <button id="wsClearBtn" class="mini-btn">清空记录</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- 右侧环境变量面板（宽面板，可拖动左边缘调整宽度） -->
+    <div id="envResize" class="env-resize" style="display:none"></div>
+    <aside id="envPanel" class="env-panel" style="display:none">
+      <div class="env-panel-head">
+        <span class="ep-title" data-i18n="环境变量">环境变量</span>
+        <div class="spacer"></div>
+        <button id="btnNewEnv" class="mini-btn" title="新建环境" data-i18n="＋ 环境">＋ 环境</button>
+        <button id="btnEnvImport" class="mini-btn" title="从 JSON 批量导入变量到当前环境" data-i18n="导入">导入</button>
+        <button id="btnEnvExport" class="mini-btn" title="把当前环境变量批量导出为 JSON" data-i18n="导出">导出</button>
+        <button id="btnEnvClose" class="mini-btn" title="收起面板" data-i18n-title="收起面板">✕</button>
+      </div>
+      <div id="envList" class="env-chips"></div>
+      <div class="env-panel-sub">
+        <span id="envCurHint" class="form-hint" style="margin:0"></span>
+        <div class="spacer"></div>
+        <button id="btnEnvAddVar" class="mini-btn" data-i18n="＋ 变量">＋ 变量</button>
+      </div>
+      <div id="envEditor" class="env-panel-editor"></div>
+    </aside>
+  </div>
+
+  <div id="modalRoot"></div>
+  <div id="ctxMenu" class="ctx-menu"></div>
+  <div id="toast" class="toast"></div>
+</div>
+
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
