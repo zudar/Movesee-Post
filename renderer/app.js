@@ -5747,6 +5747,13 @@ async function importJsonData(json) {
 async function importAnyText(text) {
   const t = (text || '').trim();
   if (!t) throw new Error(T('内容为空'));
+  // 分享链接：moveesepost://share/…（也接受缺失前缀的裸 payload）
+  const shareLink = sniffShareLink(t);
+  if (shareLink) {
+    const data = await decodeShareLink(shareLink);
+    await importShareData(data);
+    return data;
+  }
   if (/^curl\b/i.test(t)) {
     const req = parseCurl(t);
     const tab = openTab(req, guessName(req.url) || T('curl 请求'), null);
@@ -5772,6 +5779,7 @@ function openImportModal() {
     'div',
     {},
     el('div', { class: 'form-hint', html: T('支持：curl 命令、Postman 集合（v2.1）、MoveSee Post 导出文件；也可以把文件直接拖进窗口。') }),
+    el('div', { class: 'form-hint', html: T('还支持粘贴他人发来的 MoveSee Post 分享链接（moveesepost://share/…），会自动导入其中的集合与环境变量。') }),
     el('div', { style: 'height:10px' }),
     ta
   );
@@ -5780,7 +5788,7 @@ function openImportModal() {
 
   cancel.addEventListener('click', close);
   fileBtn.addEventListener('click', async () => {
-    const r = await window.api.openFile({ filters: [{ name: T('JSON / 文本'), extensions: ['json', 'txt', 'sh'] }, { name: T('所有文件'), extensions: ['*'] }] });
+    const r = await window.api.openFile({ filters: [{ name: T('JSON / 文本'), extensions: ['json', 'txt', 'sh'] }, { name: T('分享文件'), extensions: ['mspshare', 'txt'] }, { name: T('所有文件'), extensions: ['*'] }] });
     if (!r.ok) return;
     const read = await window.api.readFile(r.filePath);
     if (!read.ok) {
@@ -5806,6 +5814,301 @@ function openImportModal() {
       toast(T('导入失败：') + ((e && e.message) || e), true);
     }
   });
+}
+
+/* ===================================================================
+ * 分享：勾选 集合 / 环境变量 / 请求配置 → 生成一条自包含链接
+ * 链接里带压缩后的完整数据（不依赖任何服务器），对方用「导入」粘贴即可
+ * =================================================================== */
+
+const SHARE_SCHEME = 'moveesepost://share/';
+const SHARE_TYPE = 'moveesepost-share';
+
+function b64urlEncode(bytes) {
+  let bin = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i++) bin += String.fromCharCode(arr[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+
+function b64urlDecode(str) {
+  const s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  const pad = s.length % 4 ? '='.repeat(4 - (s.length % 4)) : '';
+  const bin = atob(s + pad);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+
+async function gzipText(text) {
+  if (typeof CompressionStream !== 'function') return text;
+  const cs = new CompressionStream('gzip');
+  const stream = new Blob([text]).stream().pipeThrough(cs);
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+async function gunzipBytes(bytes) {
+  const ds = new DecompressionStream('gzip');
+  const stream = new Blob([bytes]).stream().pipeThrough(ds);
+  return await new Response(stream).text();
+}
+
+async function encodeShareLink(data) {
+  const bytes = await gzipText(JSON.stringify(data));
+  // 压缩成功：gzip 二进制；不支持 CompressionStream 时退回明文 base64
+  const enc = typeof bytes === 'string' ? 'p' + b64urlEncode(new TextEncoder().encode(bytes)) : 'z' + b64urlEncode(bytes);
+  return SHARE_SCHEME + enc;
+}
+
+async function decodeShareLink(link) {
+  const m = String(link).match(/moveesepost:\/\/share\/([A-Za-z0-9\-_]+)/i);
+  if (!m) throw new Error(T('分享链接格式无效'));
+  const body = m[1];
+  const flag = body[0];
+  const raw = b64urlDecode(body.slice(1));
+  const text = flag === 'z' ? await gunzipBytes(raw) : new TextDecoder().decode(raw);
+  const data = JSON.parse(text);
+  if (!data || data.type !== SHARE_TYPE) throw new Error(T('分享内容不是 MoveSee Post 分享数据'));
+  return data;
+}
+
+/** 从任意粘贴内容里认出分享链接（也接受只贴了 payload 的情况） */
+function sniffShareLink(text) {
+  const t = String(text || '').trim();
+  const m = t.match(/moveesepost:\/\/share\/[A-Za-z0-9\-_]+/i);
+  if (m) return m[0];
+  if (/^[zp][A-Za-z0-9\-_]{20,}$/.test(t)) return SHARE_SCHEME + t;
+  return null;
+}
+
+function shareUniqueName(name, taken) {
+  const base = String(name || T('未命名')).trim() || T('未命名');
+  if (!taken.has(base)) return base;
+  const shared = base + T('（共享）');
+  if (!taken.has(shared)) return shared;
+  let i = 2;
+  while (taken.has(shared + ' ' + i)) i++;
+  return shared + ' ' + i;
+}
+
+function reIdNode(node) {
+  if (!node || typeof node !== 'object') return node;
+  const copy = JSON.parse(JSON.stringify(node));
+  const walk = (n) => {
+    if (!n || typeof n !== 'object') return;
+    if (n.type === 'collection') n.id = uid('col');
+    else if (n.type === 'folder') n.id = uid('folder');
+    else if (n.type === 'request') n.id = uid('req');
+    (n.items || []).forEach(walk);
+  };
+  walk(copy);
+  return copy;
+}
+
+function buildShareData(sel) {
+  const cols = (state.data.collections || []).filter((c) => sel.collectionIds.includes(c.id));
+  const envs = (state.data.environments || []).filter((e) => sel.envIds.includes(e.id));
+  const data = {
+    type: SHARE_TYPE,
+    v: 1,
+    app: 'MoveSee Post',
+    created: new Date().toISOString(),
+    collections: cols.map((c) => reIdNode(c)),
+    environments: envs.map((e) => ({
+      name: e.name,
+      variables: (e.variables || []).map((v) => ({ key: v.key, value: v.value, enabled: v.enabled !== false }))
+    }))
+  };
+  if (sel.withSettings) {
+    const s = state.data.settings || {};
+    data.settings = { timeout: s.timeout, followRedirects: s.followRedirects, verifyTLS: s.verifyTLS };
+  }
+  return data;
+}
+
+function countRequests(node) {
+  return (node.items || []).reduce((n, it) => n + (it.type === 'request' ? 1 : countRequests(it)), 0);
+}
+
+function openShareModal() {
+  const cols = state.data.collections || [];
+  const envs = state.data.environments || [];
+  if (!cols.length && !envs.length) {
+    toast(T('没有可分享的内容'), true);
+    return;
+  }
+
+  const colBoxes = [];
+  const envBoxes = [];
+
+  const colWrap = el('div', { class: 'share-list' });
+  if (!cols.length) colWrap.appendChild(el('div', { class: 'share-empty', text: T('还没有集合') }));
+  cols.forEach((c) => {
+    const cb = el('input', { type: 'checkbox' });
+    cb.checked = true;
+    colBoxes.push({ cb, id: c.id });
+    colWrap.appendChild(
+      el(
+        'label',
+        { class: 'share-row' },
+        cb,
+        el('span', { class: 'share-name', text: c.name || T('未命名') }),
+        el('span', { class: 'share-count', text: countRequests(c) + ' ' + T('条请求') })
+      )
+    );
+  });
+
+  const envWrap = el('div', { class: 'share-list' });
+  if (!envs.length) envWrap.appendChild(el('div', { class: 'share-empty', text: T('还没有环境变量') }));
+  envs.forEach((e) => {
+    const cb = el('input', { type: 'checkbox' });
+    cb.checked = true;
+    envBoxes.push({ cb, id: e.id });
+    envWrap.appendChild(
+      el(
+        'label',
+        { class: 'share-row' },
+        cb,
+        el('span', { class: 'share-name', text: e.name || T('未命名环境') }),
+        el('span', { class: 'share-count', text: (e.variables || []).length + ' ' + T('个变量') })
+      )
+    );
+  });
+
+  const setAllBtn = el('button', { class: 'mini-btn', type: 'button', text: T('全选') });
+  const setNoneBtn = el('button', { class: 'mini-btn', type: 'button', text: T('全不选') });
+  let allOn = true;
+  setAllBtn.addEventListener('click', () => {
+    allOn = true;
+    colBoxes.concat(envBoxes).forEach((x) => (x.cb.checked = true));
+  });
+  setNoneBtn.addEventListener('click', () => {
+    allOn = false;
+    colBoxes.concat(envBoxes).forEach((x) => (x.cb.checked = false));
+  });
+
+  const withSettings = el('input', { type: 'checkbox' });
+  withSettings.checked = true;
+
+  const resultWrap = el('div', { class: 'share-result hidden' });
+  const linkArea = el('textarea', { class: 'share-link', readonly: 'readonly', rows: '3' });
+  const copyBtn = el('button', { class: 'btn ghost', type: 'button', text: T('复制链接') });
+  const saveBtn = el('button', { class: 'btn ghost', type: 'button', text: T('保存为分享文件') });
+  const resultHint = el('div', { class: 'form-hint' });
+  resultWrap.appendChild(el('div', { class: 'share-result-title', text: T('分享链接') }));
+  resultWrap.appendChild(linkArea);
+  resultWrap.appendChild(el('div', { class: 'share-result-actions' }, copyBtn, saveBtn));
+  resultWrap.appendChild(resultHint);
+
+  const body = el(
+    'div',
+    {},
+    el('div', { class: 'form-hint', html: T('勾选要分享的内容，生成一条链接；对方在「导入」里粘贴这条链接即可导入（不需要服务器，链接自带全部数据）。') }),
+    el('div', { class: 'share-head' }, el('span', { text: T('集合') }), el('span', { class: 'share-head-actions' }, setAllBtn, setNoneBtn)),
+    colWrap,
+    el('div', { class: 'share-head' }, el('span', { text: T('环境变量') })),
+    envWrap,
+    el('div', { class: 'share-head' }, el('span', { text: T('请求配置') })),
+    el(
+      'label',
+      { class: 'share-row share-row-wide' },
+      withSettings,
+      el('span', { class: 'share-name', text: T('全局请求配置（默认超时 / 跟随重定向 / 证书校验）') })
+    ),
+    resultWrap
+  );
+
+  const cancel = el('button', { class: 'btn ghost', text: T('取消') });
+  const gen = el('button', { class: 'btn primary', text: T('生成分享链接') });
+  const { close, bodyEl } = openModal({ title: T('分享集合 / 环境'), body, footer: [cancel, gen], wide: true });
+  cancel.addEventListener('click', close);
+
+  gen.addEventListener('click', async () => {
+    const collectionIds = colBoxes.filter((x) => x.cb.checked).map((x) => x.id);
+    const envIds = envBoxes.filter((x) => x.cb.checked).map((x) => x.id);
+    if (!collectionIds.length && !envIds.length && !withSettings.checked) {
+      toast(T('请至少勾选一项要分享的内容'), true);
+      return;
+    }
+    gen.disabled = true;
+    gen.textContent = T('生成中…');
+    try {
+      const data = buildShareData({ collectionIds, envIds, withSettings: withSettings.checked });
+      const link = await encodeShareLink(data);
+      linkArea.value = link;
+      resultWrap.classList.remove('hidden');
+      const nCols = (data.collections || []).length;
+      const nEnvs = (data.environments || []).length;
+      resultHint.textContent = TF(T('含 {0} 个集合、{1} 个环境变量，链接长度 {2} 字符。'), nCols, nEnvs, link.length);
+      resultWrap.scrollIntoView({ block: 'nearest' });
+      linkArea.focus();
+      linkArea.select();
+    } catch (e) {
+      toast(T('生成分享链接失败：') + ((e && e.message) || e), true);
+    } finally {
+      gen.disabled = false;
+      gen.textContent = T('生成分享链接');
+    }
+  });
+
+  copyBtn.addEventListener('click', () => copyText(linkArea.value));
+  saveBtn.addEventListener('click', async () => {
+    const r = await window.api.saveFile({
+      defaultName: 'moveesepost-share.mspshare',
+      content: linkArea.value,
+      filters: [{ name: T('分享文件'), extensions: ['mspshare', 'txt'] }]
+    });
+    if (r && r.ok) toast(T('已保存到 ') + r.filePath);
+  });
+}
+
+/* 导入分享数据：集合/环境都换新 id，重名自动加「（共享）」后缀 */
+async function importShareData(data) {
+  const cols = Array.isArray(data.collections) ? data.collections : [];
+  const envs = Array.isArray(data.environments) ? data.environments : [];
+  let colCount = 0;
+  let envCount = 0;
+
+  const takenCol = new Set((state.data.collections || []).map((c) => c.name));
+  cols.forEach((c) => {
+    const copy = reIdNode(c);
+    copy.name = shareUniqueName(c.name, takenCol);
+    takenCol.add(copy.name);
+    copy.open = true;
+    state.data.collections.push(copy);
+    colCount++;
+  });
+
+  state.data.environments = state.data.environments || [];
+  const takenEnv = new Set(state.data.environments.map((e) => e.name));
+  envs.forEach((e) => {
+    const name = shareUniqueName(e.name || T('导入的变量'), takenEnv);
+    takenEnv.add(name);
+    const env = { id: uid('env'), name, variables: (e.variables || []).map((v) => ({ key: v.key, value: v.value == null ? '' : String(v.value), enabled: v.enabled !== false })) };
+    state.data.environments.push(env);
+    if (!state.data.activeEnvId) state.data.activeEnvId = env.id;
+    envCount++;
+  });
+
+  let settingsApplied = false;
+  if (data.settings && typeof data.settings === 'object') {
+    const s = (state.data.settings = state.data.settings || {});
+    if (data.settings.timeout) s.timeout = Number(data.settings.timeout) || s.timeout;
+    if (typeof data.settings.followRedirects === 'boolean') s.followRedirects = data.settings.followRedirects;
+    if (typeof data.settings.verifyTLS === 'boolean') s.verifyTLS = data.settings.verifyTLS;
+    settingsApplied = true;
+  }
+
+  if (colCount) renderCollections();
+  if (envCount) {
+    renderEnvSelect();
+    renderEnvList();
+    renderEnvEditor();
+  }
+  persist(true);
+  toast(
+    TF(T('已导入分享内容：{0} 个集合、{1} 个环境变量'), colCount, envCount) + (settingsApplied ? T('，并应用了请求配置') : '')
+  );
 }
 
 async function importFromFile() {
@@ -5854,6 +6157,7 @@ function bindEvents() {
       });
   });
   $('#btnSettings').addEventListener('click', openSettings);
+  $('#btnShare').addEventListener('click', openShareModal);
   const langSel = $('#langSelect');
   if (langSel) {
     langSel.addEventListener('change', (e) => applyLang(e.target.value));

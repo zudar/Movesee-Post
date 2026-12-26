@@ -1,6 +1,6 @@
 {
   "name": "moveesepost",
-  "version": "1.20.1",
+  "version": "1.21.0",
   "description": "MoveSee Post - 轻量级 API 调试桌面工具（Postman 风格）",
   "main": "main.js",
   "author": "MoveSee Post",
@@ -56,4 +56,5 @@
     "ws": "^8.23.4"
   }
 }
+
 

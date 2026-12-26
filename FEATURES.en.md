@@ -152,7 +152,14 @@ Every Params row and form field has a dice button that injects a fresh random va
 
 * **Task manager:** the toolbar's *Scheduled tasks* page lists every task (running / paused) and lets you start, pause, delete, edit the expression, run now or open the request; new tasks can be added from any collection request with an expression.
 
-## 11. Import / export
+## 11. Sharing
+
+- **Pick what to share:** one dialog lets you tick several collections, several environments, and the global request settings (timeout / redirects / TLS verification).
+- **Self-contained link:** *Generate link* produces `moveesepost://share/z…` — a gzip-compressed, base64url-encoded payload of the selected data. No server, no upload, no account; the link itself is the data.
+- **Or a file:** *Save as share file* writes the same payload to a `.mspshare` file for chat tools that mangle long text.
+- **Import side:** paste the link into **Import** (or pick / drag the file) and the collections, folders, requests and environments land in the workspace. Name clashes get a `(shared)` suffix, and shared request settings are applied.
+- **Caveat:** environment values travel in plain form inside the link — share production secrets deliberately.
+## 12. Import / export
 
 
 
@@ -160,7 +167,7 @@ Every Params row and form field has a dice button that injects a fresh random va
 
 * **Export:** Postman v2.1 compatible, one collection or all of them.
 
-## 12. Interface
+## 13. Interface
 
 
 
@@ -174,7 +181,7 @@ Every Params row and form field has a dice button that injects a fresh random va
 
 * **Shortcuts:** Ctrl+S saves, Ctrl+Enter sends, and more in the README.
 
-## 13. Data & privacy
+## 14. Data & privacy
 
 
 
@@ -183,3 +190,4 @@ Every Params row and form field has a dice button that injects a fresh random va
 * **No network calls** other than the requests you send yourself.
 
 * **Portable build:** a single `.exe` with the runtime bundled.
+
