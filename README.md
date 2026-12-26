@@ -1,4 +1,4 @@
-# MoveSee Post（原 MiniPost）— 轻量级 API 调试桌面工具
+# MoveSee Post— 轻量级 API 调试桌面工具
 
 仿 Postman 的桌面 HTTP 客户端，Electron 实现，数据全部保存在本机。
 
