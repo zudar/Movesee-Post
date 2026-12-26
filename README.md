@@ -2,12 +2,23 @@
 
 仿 Postman 的桌面 HTTP 客户端，Electron 实现，数据全部保存在本机。
 
-## 直接使用（推荐）
+## 下载
+
+最新版见 [Releases](https://github.com/zudar/Movesee-Post/releases/latest)：
+
+| 文件 | 说明 |
+| --- | --- |
+| `MoveSeePost-1.20.1-portable.exe` | 单文件绿色版，双击即用，不安装 |
+| `MoveSeePost-1.20.1-setup.exe` | 安装包（可自选目录、建快捷方式，不需要管理员权限） |
+
+英文功能说明见 [FEATURES.en.md](FEATURES.en.md)；发布流程见 [PUBLISH.github.md](PUBLISH.github.md)。
+
+## 直接使用（本地构建）
 
 双击运行：
 
 ```
-D:\Doubao\MiniPost\dist\MoveSeePost-1.12.0-portable.exe
+D:\Doubao\MiniPost\dist\MoveSeePost-1.20.1-portable.exe
 ```
 
 单文件绿色版，不需要安装、不需要 Node.js。

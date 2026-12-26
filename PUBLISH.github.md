@@ -1,3 +1,8 @@
+## 已踩到的坑（CI 实测）
+
+- **tag 构建会尝试自动发布**：electron-builder 检测到当前提交带 tag 就进入 "Implicit publishing"，但没有 `GH_TOKEN` 直接失败（`GitHub Personal Access Token is not set`）。工作流里已改成 `electron-builder --win portable nsis --publish never` 并注入 `GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}`，发布交给 `softprops/action-gh-release`。以后自己写 workflow 也要带 `--publish never`。
+- **凭据回调页报错不等于没登录**：`git push` 弹出的浏览器里 `127.0.0.1:<随机端口>/?code=...` 页面空白/控制台 404，是 Git Credential Manager 的本地回调页；授权其实已经完成并缓存。判断标准只有一条：`git push` / `git ls-remote origin` 是否成功。
+- **改过 workflow 要重推标签**：修改 `.github/workflows/release.yml` 后，工作流按 tag 指向的那次提交里定义执行。做法是先 `git push origin :refs/tags/vX` 删远端标签 → 提交修复推 main → 本地重建同名标签再推。
 # 发布到 GitHub
 
 工程 `D:\Doubao\MiniPost` 已经初始化好本地仓库（分支 `main`，首次提交完成，跟踪 70 个源文件，`.git` 只有约 2 MB）：
@@ -109,3 +114,4 @@ gh release create v1.21.0 "dist\MoveSeePost-1.21.0-portable.exe" "dist\MoveSeePo
 - **数据文件不要进仓库**：`%APPDATA%\MiniPost\minipost-data.json` 在用户目录，本来就不在工程里；如有调试用导出文件请自行忽略。
 - **中文文件名**：仓库里 `启动WS服务.bat`、`examples\WebSocket示例.json` 带中文，Git 默认转义显示（`"\345\220\257..."`）。想按原名显示：`git config core.quotepath false`。
 - **大文件告警**：GitHub 单文件硬上限 100 MB，超过会直接拒绝 push —— 这也是 exe 只能走 Releases 的原因。
+
